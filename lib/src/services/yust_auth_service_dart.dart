@@ -218,52 +218,45 @@ class YustAuthService {
       throw YustException('YustUser email does not match');
     }
 
-    final lookupRequest = GoogleCloudIdentitytoolkitV1GetAccountInfoRequest(
-      localId: [user.authId!],
-    );
-    final lookupResult = await _api.projects.accounts_1.lookup(
-      lookupRequest,
-      Yust.projectId,
+    final firebaseUsers = await _lookupAuthAccounts(
+      GoogleCloudIdentitytoolkitV1GetAccountInfoRequest(
+        localId: [user.authId!],
+      ),
     );
 
-    if (lookupResult.users == null || lookupResult.users!.isEmpty) {
+    if (firebaseUsers.isEmpty) {
       throw YustException(
         'User for authId ${user.authId} not found in Firebase Auth',
       );
     }
 
-    if (lookupResult.users!.length > 1) {
+    if (firebaseUsers.length > 1) {
       throw YustException(
         'Multiple users found for authId ${user.authId} in Firebase Auth',
       );
     }
 
-    final firebaseUser = lookupResult.users!.first;
+    final firebaseUser = firebaseUsers.first;
 
     if (firebaseUser.email?.toLowerCase() != email.toLowerCase()) {
       throw YustException('Firebase User email does not match');
     }
 
-    if (firebaseUser.providerUserInfo?.isEmpty ?? true) {
+    final providerIds = _providerIdsOf(firebaseUser);
+
+    if (providerIds.isEmpty) {
       throw YustException('Firebase User has no configured auth providers');
     }
 
-    if (firebaseUser.providerUserInfo!.any(
-      (info) => info.providerId == 'password',
-    )) {
+    if (providerIds.contains('password')) {
       throw YustUserAlreadyHasPasswordException('User already has a password');
     }
 
     if (allowedProviderIds.isNotEmpty &&
-        firebaseUser.providerUserInfo!.any(
-          (info) => !allowedProviderIds.contains(info.providerId),
-        )) {
+        providerIds.any((id) => !allowedProviderIds.contains(id))) {
       throw YustProviderNotAllowed(
         'User has an unsupported auth provider',
-        providerIds: firebaseUser.providerUserInfo!
-            .map((info) => info.providerId)
-            .whereType<String>()
-            .toList(),
+        providerIds: providerIds,
       );
     }
 
@@ -283,20 +276,35 @@ class YustAuthService {
   /// [YustUser.authenticationMethod] can be outdated. Returns an empty list if
   /// no account exists for the email.
   Future<List<String>> getAuthProviderIds(String email) async {
-    final lookupResult = await _api.projects.accounts_1.lookup(
+    final firebaseUsers = await _lookupAuthAccounts(
       GoogleCloudIdentitytoolkitV1GetAccountInfoRequest(
         email: [YustUser.normalizeEmail(email)],
       ),
-      Yust.projectId,
     );
 
-    return (lookupResult.users ?? [])
-        .expand((user) => user.providerUserInfo ?? [])
-        .map((info) => info.providerId)
-        .whereType<String>()
-        .toSet()
-        .toList();
+    return firebaseUsers.expand(_providerIdsOf).toSet().toList();
   }
+
+  /// Looks up the Firebase Auth accounts matching the given [request].
+  ///
+  /// Returns an empty list if no account matches.
+  Future<List<GoogleCloudIdentitytoolkitV1UserInfo>> _lookupAuthAccounts(
+    GoogleCloudIdentitytoolkitV1GetAccountInfoRequest request,
+  ) async {
+    final lookupResult = await _api.projects.accounts_1.lookup(
+      request,
+      Yust.projectId,
+    );
+    return lookupResult.users ?? [];
+  }
+
+  /// Returns the provider ids (e.g. `password`, `microsoft.com`) of the given
+  /// Firebase Auth account.
+  List<String> _providerIdsOf(GoogleCloudIdentitytoolkitV1UserInfo user) =>
+      (user.providerUserInfo ?? [])
+          .map((info) => info.providerId)
+          .whereType<String>()
+          .toList();
 
   /// Create an unsigned JWT for a given authId.
   JWT _createUnsignedJWTForAuthId(

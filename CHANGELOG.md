@@ -1,3 +1,9 @@
+## 3.36.2 - 2026-12-04
+
+- Add `getAuthProviderIds` to the auth service
+- Validate collection names segment by segment and also check the path of list queries (`getListChunked`, `getDocumentIdsChunked`, `deleteDocsAsBatch`)
+- Fix `getDocumentIdsChunked` throwing a `TypeError` in the Dart service
+
 ## 3.36.1 - 2026-11-17
 
 - Bump `cloud_firestore` to 6.10.2 and `firebase_core` to 4.15.2 (Firestore security patch for the compromised eMudhra certificates)

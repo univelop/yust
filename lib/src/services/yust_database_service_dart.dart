@@ -1280,7 +1280,16 @@ class YustDatabaseService implements IYustDatabaseService {
 
   String _getDatabasePath() => 'projects/${Yust.projectId}/databases/(default)';
 
+  /// Returns the path of the parent of the collection of [docSetup].
+  ///
+  /// Validates the environment id and the collection name, so neither can
+  /// escape the intended path (e.g. via `../`). This covers list queries,
+  /// which only use the parent path, as well as [_getDocumentPath].
   String _getParentPath(YustDocSetup docSetup) {
+    assertValidDocSetupPath(
+      docSetup,
+      withEnvironment: useSubcollections && docSetup.forEnvironment,
+    );
     var parentPath = '${_getDatabasePath()}/documents';
     if (useSubcollections && docSetup.forEnvironment) {
       parentPath += '/$envCollectionName/${docSetup.envId}';
@@ -1308,10 +1317,6 @@ class YustDatabaseService implements IYustDatabaseService {
   /// escape the collection (e.g. via `../`).
   String _getDocumentPath(YustDocSetup docSetup, [String? id]) {
     if (id != null) assertValidPathSegment(id);
-    assertValidDocSetupPath(
-      docSetup,
-      withEnvironment: useSubcollections && docSetup.forEnvironment,
-    );
     return '${_getParentPath(docSetup)}/${_getCollection(docSetup)}/${id ?? ''}';
   }
 

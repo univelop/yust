@@ -24,17 +24,11 @@ final _controlCharacter = RegExp(r'[\x00-\x1F\x7F]');
 /// Cannot contain a forward slash (/)
 /// Cannot solely consist of a single period (.) or double periods (..)
 /// Cannot match the regular expression __.*__
-///
-/// If [allowSlash] is true, "/" is accepted (used for nested collection names).
-void assertValidPathSegment(
-  String? segment, {
-  String kind = 'document id',
-  bool allowSlash = false,
-}) {
+void assertValidPathSegment(String? segment, {String kind = 'document id'}) {
   String? reason;
   if (segment == null || segment.isEmpty) {
     reason = 'must not be empty';
-  } else if (!allowSlash && segment.contains('/')) {
+  } else if (segment.contains('/')) {
     reason = 'must not contain "/"';
   } else if (segment.contains(r'\')) {
     reason = 'must not contain "\\"';
@@ -54,13 +48,15 @@ void assertValidPathSegment(
 }
 
 /// Validates a (possibly nested) collection name like
-/// `documentSpec/<id>/documents` as a whole, allowing "/".
+/// `recordSpecs/<specId>/records`.
+///
+/// Every `/`-separated segment has to be a valid path segment on its own, so
+/// empty segments (e.g. `a//b`, a leading or trailing `/`) and `.`/`..`
+/// segments that would traverse the path are rejected.
 void assertValidCollectionName(String collectionName) {
-  assertValidPathSegment(
-    collectionName,
-    kind: 'collection name',
-    allowSlash: true,
-  );
+  for (final segment in collectionName.split('/')) {
+    assertValidPathSegment(segment, kind: 'collection name segment');
+  }
 }
 
 /// Validates the parts of [docSetup] that end up in a document path:

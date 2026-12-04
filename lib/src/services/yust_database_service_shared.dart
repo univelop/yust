@@ -28,8 +28,10 @@ void assertValidPathSegment(String? segment, {String kind = 'document id'}) {
   String? reason;
   if (segment == null || segment.isEmpty) {
     reason = 'must not be empty';
-  } else if (segment.contains('/') || segment.contains(r'\')) {
-    reason = 'must not contain "/" or "\\"';
+  } else if (segment.contains('/')) {
+    reason = 'must not contain "/"';
+  } else if (segment.contains(r'\')) {
+    reason = 'must not contain "\\"';
   } else if (segment == '.' || segment == '..') {
     reason = 'must not be "." or ".."';
   } else if (_reservedPathSegment.hasMatch(segment)) {
@@ -45,11 +47,15 @@ void assertValidPathSegment(String? segment, {String kind = 'document id'}) {
   }
 }
 
-/// Validates every segment of a (possibly nested) collection name like
+/// Validates a (possibly nested) collection name like
 /// `recordSpecs/<specId>/records`.
+///
+/// Every `/`-separated segment has to be a valid path segment on its own, so
+/// empty segments (e.g. `a//b`, a leading or trailing `/`) and `.`/`..`
+/// segments that would traverse the path are rejected.
 void assertValidCollectionName(String collectionName) {
   for (final segment in collectionName.split('/')) {
-    assertValidPathSegment(segment, kind: 'collection path segment');
+    assertValidPathSegment(segment, kind: 'collection name segment');
   }
 }
 

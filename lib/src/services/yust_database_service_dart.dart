@@ -439,7 +439,7 @@ class YustDatabaseService implements IYustDatabaseService {
       startAfterDocument = doInitDoc(docSetup, startAfterDocumentId);
     }
 
-    return _getDocumentsListChunked(
+    return _getDocumentsChunked(
       docSetup: docSetup,
       parent: _getParentPath(docSetup),
       fnName: 'getDocumentIdsChunked',
@@ -448,7 +448,7 @@ class YustDatabaseService implements IYustDatabaseService {
       startAfterDocument: startAfterDocument,
       idsOnly: true,
       orderBy: null,
-    ).cast<String>();
+    ).map(_extractDocumentId).where((id) => id != null).cast<String>();
   }
 
   /// Returns a stream of a [YustDoc]s.
@@ -542,6 +542,33 @@ class YustDatabaseService implements IYustDatabaseService {
   );
 
   Stream<T> _getDocumentsListChunked<T extends YustDoc>({
+    required YustDocSetup<T> docSetup,
+    required String parent,
+    required String fnName,
+    required List<YustFilter>? filters,
+    required List<YustOrderBy>? orderBy,
+    required int pageSize,
+    required T? startAfterDocument,
+    bool forCollectionGroup = false,
+  }) =>
+      _getDocumentsChunked(
+            docSetup: docSetup,
+            parent: parent,
+            fnName: fnName,
+            filters: filters,
+            orderBy: orderBy,
+            pageSize: pageSize,
+            startAfterDocument: startAfterDocument,
+            forCollectionGroup: forCollectionGroup,
+          )
+          .map((document) => _transformDoc<T>(docSetup, document))
+          .where((doc) => doc != null)
+          .cast<T>();
+
+  /// Pages through a `runQuery` and emits the raw Firestore documents.
+  ///
+  /// If [idsOnly] is set, only the `id` field of each document is requested.
+  Stream<Document> _getDocumentsChunked<T extends YustDoc>({
     required YustDocSetup<T> docSetup,
     required String parent,
     required String fnName,
@@ -675,24 +702,9 @@ class YustDatabaseService implements IYustDatabaseService {
       }
     }
 
-    if (idsOnly) {
-      return lazyPaginationGenerator()
-              .map<String?>((e) {
-                if (e['document'] == null) return null;
-                return _extractDocumentId(Document.fromJson(e['document']));
-              })
-              .where((e) => e is String)
-              .cast<String>()
-          as Stream<T>;
-    } else {
-      return lazyPaginationGenerator()
-          .map<T?>((e) {
-            if (e['document'] == null) return null;
-            return _transformDoc<T>(docSetup, Document.fromJson(e['document']));
-          })
-          .where((e) => e is T)
-          .cast<T>();
-    }
+    return lazyPaginationGenerator()
+        .where((e) => e['document'] != null)
+        .map((e) => Document.fromJson(e['document']));
   }
 
   /// Counts the number of documents in a collection.

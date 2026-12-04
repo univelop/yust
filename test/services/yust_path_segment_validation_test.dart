@@ -98,6 +98,26 @@ void main() {
       );
     });
 
+    final invalidCollectionNames = {
+      'a leading slash': '/recordSpecs/spec1/records',
+      'a trailing slash': 'recordSpecs/spec1/records/',
+      'a reserved segment': 'recordSpecs/__spec__/records',
+      'a backslash in a segment': r'recordSpecs/a\b/records',
+      'a single dot segment': 'recordSpecs/./records',
+    };
+
+    invalidCollectionNames.forEach((name, collectionName) {
+      test('rejects a collection name with $name', () {
+        expect(
+          () => assertValidDocSetupPath(
+            setup(collectionName: collectionName),
+            withEnvironment: true,
+          ),
+          throwsA(isA<YustInvalidPathSegmentException>()),
+        );
+      });
+    });
+
     test('rejects an invalid environment id', () {
       expect(
         () => assertValidDocSetupPath(
